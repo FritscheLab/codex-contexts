@@ -591,11 +591,10 @@ run_identity() {
     trap 'exit 129' HUP
     printf '\n\033[1;7m  [CODEX: %s]  \033[0m\n\n' "$context_name" >&2
 
-    # An empty list stops Codex replacing the title with its project/model.
     if [[ "$scope" == "low-sensitivity" ]]; then
       printf '\033[1;31m  LOW-SENSITIVITY DATA ONLY: verify the selected model before use.  \033[0m\n\n' >&2
     fi
-    identity_command "$name" "$home" codex -c 'tui.terminal_title=[]' ${codex_args[@]+"${codex_args[@]}"}
+    data_helper launch-tui "$name" "$home" "$scope" ${codex_args[@]+"${codex_args[@]}"}
     return
   fi
 

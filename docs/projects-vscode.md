@@ -242,17 +242,24 @@ shared files need [manual recovery](#manual-recovery-for-a-custom-or-shared-setu
 
 ## Terminal context labels
 
-Interactive `codex-home run` shows **[CODEX: NAME]** and keeps it in the terminal
-title while running. It clears the label on exit and restores the previous
-title where supported. A launch-only `tui.terminal_title=[]` override prevents
-Codex replacing it; saved settings stay intact. Redirected streams and
-`TERM=dumb` skip title controls. Plain `codex` uses its own title settings.
+Interactive `codex-home run` shows **[CODEX: NAME]** in Codex's own status
+line when the installed CLI supports custom status lines. The footer may take
+several seconds to appear. It also displays the low-sensitivity warning for
+the broader U-M GPT scope. The launcher uses a local provider for that session
+and keeps your saved configuration intact.
+[Codex custom status lines](https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md) ·
+[U-M GPT scope boundaries](umgpt.md#guardrail-boundaries)
 
-For hidden labels, enable application-controlled titles in
-[iTerm2](https://iterm2.com/documentation-session-title.html) or
-[Terminal](https://support.apple.com/guide/terminal/trml15228/mac).
-U-M launches also show the broader scope's low-sensitivity warning; see
-[scope boundaries](umgpt.md#guardrail-boundaries).
+The launch banner and window title also show the selected identity. They are
+the fallback on older CLI versions and in homes with a custom provider or
+footer items outside the supported set. Set `CODEX_CONTEXTS_STATUSLINE=0` to
+keep your configured footer for one launch. Redirected streams and `TERM=dumb`
+use a plain-text label.
+
+Run `command -v codex-home` from your project to see which launcher it uses.
+If the path points inside `Codex Project.app`, refresh the Finder installation
+after updating this repository so the project picks up the new footer.
+[Refresh the bundled launcher](macos-open-with.md#install-the-finder-integration)
 
 ## Try switching identities
 

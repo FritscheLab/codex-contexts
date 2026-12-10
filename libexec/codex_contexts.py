@@ -12,6 +12,7 @@ import re
 import shutil
 import signal
 import stat
+import subprocess
 import sys
 import tempfile
 try:
@@ -534,11 +535,70 @@ def clean_environment() -> dict[str, str]:
     return environment
 
 
-def launch(identity: str, home: str, command: list[str], with_key: bool = True) -> None:
+def codex_chat_invocation(args: list[str]) -> bool:
+    value_options = {
+        "-a", "-c", "-C", "-i", "-m", "-p", "-s", "--add-dir", "--ask-for-approval",
+        "--cd", "--config", "--disable", "--enable", "--env", "--image", "--local-provider",
+        "--model", "--profile", "--remote", "--remote-auth-token-env", "--sandbox",
+    }
+    other_commands = {
+        "app", "app-server", "archive", "completion", "debug", "delete", "doctor", "e", "exec",
+        "exec-server", "features", "help", "login", "logout", "mcp", "migrate-rollouts", "plugin",
+        "queue", "remote-control", "review", "sandbox", "unarchive", "update",
+    }
+    arguments = iter(args)
+    for arg in arguments:
+        if arg in {"--help", "--version", "-h", "-V"}:
+            return False
+        if arg == "--":
+            break
+        if arg in value_options:
+            next(arguments, None)
+        elif not arg.startswith("-"):
+            return arg not in other_commands
+    return True
+
+
+def statusline_overrides(executable: str, identity: str, scope: str, config: dict,
+                         args: list[str], environment: dict[str, str]) -> list[str]:
+    server = "codex_home_statusline"
+    tui = config.get("tui", {})
+    if not isinstance(tui, dict):
+        return []
+    supported_items = {"model", "model-with-reasoning", "reasoning", "context-remaining",
+                       "context-used", "current-dir", "thread-name", "provider"}
+    items = tui.get("status_line", ["model-with-reasoning", "current-dir"])
+    if (os.environ.get("CODEX_CONTEXTS_STATUSLINE") == "0"
+            or "status_line_provider" in tui or not isinstance(items, list) or not items
+            or any(not isinstance(item, str) or item not in supported_items for item in items)
+            or server in config.get("mcp_servers", {}) or not codex_chat_invocation(args)):
+        return []
+    try:
+        features = subprocess.run(
+            [executable, "features", "list"], env=environment, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=3,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if features.returncode or not re.search(r"^tui_extensions_statusline\s", features.stdout, re.M):
+        return []
+
+    helper = Path(__file__).with_name("codex_statusline.py").resolve()
+    provider_args = json.dumps(["-I", str(helper), identity, scope], ensure_ascii=False)
+    python = json.dumps(sys.executable, ensure_ascii=False)
+    return [
+        "-c", "features.tui_extensions_statusline=true",
+        "-c", f"mcp_servers.{server}={{ command = {python}, args = {provider_args}, startup_timeout_sec = 3 }}",
+        "-c", f'tui.status_line_provider={{ server = "{server}", tool = "identity" }}',
+    ]
+
+
+def launch(identity: str, home: str, command: list[str], with_key: bool = True,
+           tui_scope: str | None = None) -> None:
     environment = clean_environment()
     environment.update(CODEX_HOME=home, CODEX_IDENTITY=identity)
     if with_key:
-        _, _, provider = selected_provider(home)
+        config, _, provider = selected_provider(home)
         managed = managed_key_name(home, provider)
         if managed:
             file_secret(home, managed, identity)  # Fail before starting the application.
@@ -556,6 +616,11 @@ def launch(identity: str, home: str, command: list[str], with_key: bool = True) 
             fail("Codex CLI executable 'codex' was not found on PATH; install the Codex CLI, "
                  "then verify 'codex --version' in this terminal. "
                  "See INSTALLATION.md#1-install-prerequisites")
+        if tui_scope is not None:
+            args = command[1:]
+            options = statusline_overrides(executable, identity, tui_scope, config, args, environment)
+            # Keep the shell's context title when Codex starts drawing.
+            command = ["codex", "-c", "tui.terminal_title=[]", *options, *args]
     try:
         os.execvpe(executable, command, environment)
     except FileNotFoundError:
@@ -778,6 +843,8 @@ def main() -> None:
             print(secret, end="")
     elif action == "launch":
         launch(args[0], args[1], args[2:])
+    elif action == "launch-tui":
+        launch(args[0], args[1], ["codex", *args[3:]], tui_scope=args[2])
     elif action == "review":
         launch(args[0], args[1], args[2:], with_key=False)
     elif action == "client":

@@ -741,6 +741,10 @@ printf '%s\n' \
   > "$TEST_ROOT/fake-bin/code"
 printf '%s\n' \
   '#!/usr/bin/env bash' \
+  'if [[ "$*" == "features list" ]]; then' \
+  '  if [[ "$CODEX_IDENTITY" != pro ]]; then printf "tui_extensions_statusline experimental false\n"; fi' \
+  '  exit 0' \
+  'fi' \
   'printf "%s\n" "$@" > "$CODEX_TEST_CODEX_ARGS"' \
   'printf "%s|%s|%s\n" "$CODEX_HOME" "$CODEX_IDENTITY" "${LAB_API_KEY:-}" > "$CODEX_TEST_CODEX_ENV"' \
   'if [[ -n "${CODEX_TEST_CODEX_INPUT:-}" ]]; then' \
@@ -857,16 +861,21 @@ fi
 
 # A real pseudoterminal checks input, arguments, title cleanup, and exit status.
 # The Codex double is local; these cases never open a provider connection.
-for run_case in pro lab-api dumb project; do
+for run_case in pro lab-api dumb project umgpt-low opt-out; do
   run_name="$run_case"
   run_term=xterm-256color
   run_exit=0
+  run_statusline=1
   if [[ "$run_case" == "lab-api" ]]; then run_exit=23; fi
   if [[ "$run_case" == "dumb" ]]; then
     run_name=pro
     run_term=dumb
   fi
   if [[ "$run_case" == "project" ]]; then run_name=lab-api; fi
+  if [[ "$run_case" == "opt-out" ]]; then
+    run_name=lab-api
+    run_statusline=0
+  fi
   cp "$CODEX_HOMES_ROOT/$run_name/config.toml" "$TEST_ROOT/run-config-before"
   if CODEX_TEST_TOOL="$TOOL" \
     CODEX_IDENTITY="$run_name" \
@@ -876,7 +885,7 @@ for run_case in pro lab-api dumb project; do
     CODEX_TEST_CODEX_ENV="$TEST_ROOT/tty-env" \
     CODEX_TEST_CODEX_INPUT="$TEST_ROOT/tty-input" \
     CODEX_TEST_CODEX_EXIT="$run_exit" \
-    TERM="$run_term" PATH="$TEST_ROOT/fake-bin:$PATH" \
+    TERM="$run_term" CODEX_CONTEXTS_STATUSLINE="$run_statusline" PATH="$TEST_ROOT/fake-bin:$PATH" \
     expect -c '
       set timeout 10
       if {$env(CODEX_TEST_RUN_CASE) eq "project"} {
@@ -919,6 +928,40 @@ for run_case in pro lab-api dumb project; do
       fail "run left a stale context title after Codex exited"
     grep -Fxq 'tui.terminal_title=[]' "$TEST_ROOT/tty-args" ||
       fail "run did not stop Codex overwriting the context title"
+  fi
+  if [[ "$run_name" == "pro" || "$run_statusline" == 0 ]]; then
+    ! grep -Fq 'tui.status_line_provider' "$TEST_ROOT/tty-args" ||
+      fail "run set a custom footer on an unsupported or opted-out launch"
+  else
+    grep -Fxq 'features.tui_extensions_statusline=true' "$TEST_ROOT/tty-args" ||
+      fail "run did not turn on the native custom footer"
+    python3 -I - "$TEST_ROOT/tty-args" "$run_name" <<'PY'
+import json, subprocess, sys, tomllib
+from pathlib import Path
+
+args = Path(sys.argv[1]).read_text().splitlines()
+name = sys.argv[2]
+selection = tomllib.loads(next(arg for arg in args if arg.startswith("tui.status_line_provider=")))
+provider = selection["tui"]["status_line_provider"]
+assert provider == {"server": "codex_home_statusline", "tool": "identity"}
+registration = tomllib.loads(next(arg for arg in args if arg.startswith("mcp_servers.codex_home_statusline=")))
+server = registration["mcp_servers"][provider["server"]]
+requests = [
+    {"id": 1, "method": "tools/list"},
+    {"id": 2, "method": "resources/read", "params": {"uri": "ui://codex-home/identity", "_meta": {
+        "com.openai/codex-statusline-state": {"thread": {"model": {"display_name": "test-model"}}},
+    }}},
+    {"id": 3, "method": "resources/read", "params": {"uri": "ui://codex-home/identity"}},
+]
+response = subprocess.run([server["command"], *server["args"]], text=True, check=True,
+                          input="\n".join(map(json.dumps, requests)), capture_output=True)
+tools, footer, unscoped_read = map(json.loads, response.stdout.splitlines())
+assert tools["result"]["tools"][0]["_meta"]["ui"]["visibility"] == ["app"]
+text = json.loads(footer["result"]["contents"][0]["text"])
+assert f"[CODEX: {name.upper()}]" in text and "test-model" in text
+assert ("LOW-SENSITIVITY DATA ONLY" in text) == (name == "umgpt-low")
+assert "error" in unscoped_read
+PY
   fi
 done
 
