@@ -949,7 +949,14 @@ server = registration["mcp_servers"][provider["server"]]
 requests = [
     {"id": 1, "method": "tools/list"},
     {"id": 2, "method": "resources/read", "params": {"uri": "ui://codex-home/identity", "_meta": {
-        "com.openai/codex-statusline-state": {"thread": {"model": {"display_name": "test-model"}}},
+        "com.openai/codex-statusline-state": {
+            "config": {"statusline_items": ["model-with-reasoning", "context-remaining", "current-dir"]},
+            "thread": {
+                "model": {"display_name": "test-model", "reasoning_level": "medium"},
+                "usage": {"context": {"used_percentage": 20}},
+                "workspace": {"cwd": "/projects/research/study project"},
+            },
+        },
     }}},
     {"id": 3, "method": "resources/read", "params": {"uri": "ui://codex-home/identity"}},
 ]
@@ -957,9 +964,11 @@ response = subprocess.run([server["command"], *server["args"]], text=True, check
                           input="\n".join(map(json.dumps, requests)), capture_output=True)
 tools, footer, unscoped_read = map(json.loads, response.stdout.splitlines())
 assert tools["result"]["tools"][0]["_meta"]["ui"]["visibility"] == ["app"]
-text = json.loads(footer["result"]["contents"][0]["text"])
-assert f"[CODEX: {name.upper()}]" in text and "test-model" in text
-assert ("LOW-SENSITIVITY DATA ONLY" in text) == (name == "umgpt-low")
+row = json.loads(footer["result"]["contents"][0]["text"])
+assert row["props"] == {"gap": 2, "justify": "between", "wrap": "wrap"}
+details, identity = (field["children"][0] for field in row["children"])
+assert details == "test-model medium · Context 80% left · study project"
+assert identity == name.upper() + (" · LOW-SENSITIVITY DATA ONLY" if name == "umgpt-low" else "")
 assert "error" in unscoped_read
 PY
   fi

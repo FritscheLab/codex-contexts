@@ -242,11 +242,12 @@ shared files need [manual recovery](#manual-recovery-for-a-custom-or-shared-setu
 
 ## Terminal context labels
 
-Interactive `codex-home run` shows **[CODEX: NAME]** in Codex's own status
-line when the installed CLI supports custom status lines. The footer may take
-several seconds to appear. It also displays the low-sensitivity warning for
-the broader U-M GPT scope. The launcher uses a local provider for that session
-and keeps your saved configuration intact.
+Interactive `codex-home run` shows the identity name at the end of Codex's
+own status line when the installed CLI supports custom status lines. The
+configured model and context information stay on the left, using the folder
+name for the working directory. The footer may take several seconds to appear
+and includes the low-sensitivity warning for the broader U-M GPT scope. The
+launcher uses a local provider and keeps your saved configuration intact.
 [Codex custom status lines](https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/skills/src/assets/samples/create-statusline/SKILL.md) ·
 [U-M GPT scope boundaries](umgpt.md#guardrail-boundaries)
 

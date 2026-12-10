@@ -29,9 +29,9 @@ def render(identity, scope, snapshot):
     context = thread.get("usage", {}).get("context", {})
     used = context.get("used_percentage")
     cwd = thread.get("workspace", {}).get("cwd", "")
-    home = str(Path.home())
-    if cwd == home or cwd.startswith(home + "/"):
-        cwd = "~" + cwd[len(home):]
+    if cwd:
+        directory = Path(cwd)
+        cwd = "~" if directory == Path.home() else directory.name or str(directory)
 
     display_name = model.get("display_name", "")
     reasoning = model.get("reasoning_level")
@@ -45,12 +45,21 @@ def render(identity, scope, snapshot):
         "thread-name": thread.get("name"),
         "provider": model.get("provider"),
     }
-    segments = [f"[CODEX: {identity.upper()}]"]
+    label = identity.upper()
     if scope == "low-sensitivity":
-        segments.append("LOW-SENSITIVITY DATA ONLY")
+        label += " · LOW-SENSITIVITY DATA ONLY"
     items = snapshot.get("config", {}).get("statusline_items", ["model-with-reasoning", "current-dir"])
-    segments.extend(value for item in items if (value := values.get(item)))
-    return " · ".join(segments)
+    details = " · ".join(value for item in items if (value := values.get(item)))
+    if not details:
+        return label
+    return {
+        "type": "row",
+        "props": {"gap": 2, "justify": "between", "wrap": "wrap"},
+        "children": [
+            {"type": "text", "children": [details]},
+            {"type": "text", "children": [label]},
+        ],
+    }
 
 
 def serve(identity, scope):
