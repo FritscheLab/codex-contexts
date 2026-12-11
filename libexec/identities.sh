@@ -11,6 +11,7 @@ Set up an account
   create-subscription NAME [file|keyring]  Create a separate ChatGPT login
   login NAME                   Sign in
   create-umgpt                 Create a U-M Toolkit identity
+  create-claude-local          Create an identity for the local Claude gateway
   set-key NAME                 Save an API key with a hidden prompt
 
 Use a project
@@ -29,6 +30,7 @@ Optional command sandbox
 
 Start here: README.md. Setup: INSTALLATION.md.
 API providers, model settings, maintenance, and all commands: docs/commands.md.
+Local Claude gateway commands: claude-gateway help.
 NAME is a local label; "default" uses existing ~/.codex.
 EOF
 }
@@ -392,6 +394,7 @@ create_api_identity() (
   local key_env="$4"
   local api_version="${5:-}"
   local kind="${6:-api-key}"
+  local catalog_url="${7:-}"
   local provider_label="Codex identity: $name"
   local home auth
 
@@ -410,6 +413,9 @@ create_api_identity() (
     validate_single_line "API version" "$api_version"
   fi
   data_helper url "$base_url" || return
+  if [[ -n "$catalog_url" ]]; then
+    data_helper url "$catalog_url" || return
+  fi
   [[ -n "$model" ]] || die "model may not be empty"
   home="$(identity_home "$name")"
   auth="$(data_helper auth-config "$home" "$key_env")" || return
@@ -421,6 +427,9 @@ create_api_identity() (
     printf '[model_providers.%s]\n' "$name"
     printf 'name = %s\n' "$(toml_quote "$provider_label")"
     printf 'base_url = %s\n' "$(toml_quote "$base_url")"
+    if [[ -n "$catalog_url" ]]; then
+      printf 'model_catalog_url = %s\n' "$(toml_quote "$catalog_url")"
+    fi
     printf 'auth = %s\n' "$auth"
     if [[ -n "$api_version" ]]; then
       printf 'query_params = { api-version = %s }\n' "$(toml_quote "$api_version")"
@@ -429,6 +438,9 @@ create_api_identity() (
     printf '[tui]\n'
     printf 'status_line = ["model-with-reasoning", "context-remaining", "current-dir"]\n'
     printf 'terminal_title = ["app-name", "project", "model"]\n'
+    if [[ -n "$catalog_url" ]]; then
+      printf '\n[features]\napi_key_model_discovery = true\n'
+    fi
   } > "$home/.config.toml.new" || return
   data_helper config-file "$home/.config.toml.new" || return
   write_identity_kind "$home" "$kind" || return
@@ -448,6 +460,13 @@ create_api_identity() (
 create_api() {
   [[ $# -eq 4 ]] || die "usage: codex-home create-api NAME BASE_URL MODEL API_KEY_ENV"
   create_api_identity "$@"
+}
+
+create_claude_local() {
+  [[ $# -eq 0 ]] || die "usage: codex-home create-claude-local"
+  local base_url="http://127.0.0.1:4000/v1"
+  create_api_identity claude-local "$base_url" claude-local LITELLM_API_KEY \
+    "" api-key "$base_url/models"
 }
 
 create_azure() {

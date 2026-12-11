@@ -22,6 +22,7 @@ Default locations; custom roots and Git worktrees can differ.
 | Approve direnv | Its own [approval record](https://direnv.net/man/direnv.1.html#files) under `~/.local/share/direnv/allow` by default. Read `.envrc` before allowing it. |
 | Use Codex / VS Code | Codex creates sessions/logs in the selected home; editor state uses its `vscode-user-data/`. Existing shared extensions may be reused. |
 | Enable extras | U-M settings/catalogs and shared-skill links live under the homes root. Optional Finder integration writes `~/Applications/Codex Project.app` and `~/Library/Services/Open in Codex Project.workflow`; named editor copies live inside the identity home. |
+| Set up the optional Claude gateway | `~/.local/share/codex-claude-gateway/compose.yaml` and private `.env`. Docker stores the deployment, gateway keys and usage records in a local Postgres volume. |
 
 First project setup refuses existing or tracked destinations. Change/reset
 manage recognized generated files; reset keeps accounts and credentials.
@@ -129,7 +130,9 @@ git status --short
 
 Open `bin/codex-home` and the shell and Python files it uses in `libexec/` as
 text. For Finder setup, review the installer in `bin/` and the sources in
-`macos/` too. Even `codex-home help` loads the shell libraries in this checkout.
+`macos/` too. For the Claude gateway, review `bin/claude-gateway` and
+`config/claude-gateway/compose.yaml`. Even `codex-home help` loads the shell
+libraries in this checkout.
 The tests also execute repository code. Review the scripts first, run them as
 your own user, and try the workflow on a disposable folder with sample files.
 If you prefer to configure the underlying tools yourself, use the manual steps.
@@ -162,6 +165,8 @@ expect` on Debian/Ubuntu, or `brew install expect` if it is missing on macOS).
 |---|---|
 | ChatGPT account | [ChatGPT setup](docs/subscriptions.md) |
 | U-M Toolkit API key | [U-M GPT setup](docs/umgpt.md) |
+| Claude Pro subscription | [Use Claude Code in the same project](docs/claude-local-gateway.md#start-with-claude-pro) |
+| Claude Console API key | [Set up the optional LiteLLM gateway for Codex](docs/claude-local-gateway.md#optional-setup-for-claude-inside-codex) |
 | Another API key or Azure endpoint | [API setup](docs/api-providers.md) |
 
 ## 5. Configure a project

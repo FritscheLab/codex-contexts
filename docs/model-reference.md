@@ -118,6 +118,10 @@ model is active. `refresh-models NAME` fetches the live gateway list, filters
 it to the identity's scope, and writes `model-catalog.json` in that home. It
 sets the top-level [`model_catalog_json` configuration](https://learn.chatgpt.com/docs/config-file/config-reference).
 
+The `claude-local` preset fetches the catalog of models allowed by its LiteLLM
+key. Add deployment names to that key to offer more choices in the picker.
+[Add more models to the picker](claude-local-gateway.md#add-more-models-to-the-picker)
+
 Automatic order is Claude, GPT, o-series, Gemini, then other families
 alphabetically, with numeric versions descending within each family. Equal
 versions sort alphabetically; IDs without a version come last. This is

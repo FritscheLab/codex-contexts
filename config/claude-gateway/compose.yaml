@@ -1,0 +1,35 @@
+services:
+  litellm:
+    image: "${GATEWAY_IMAGE:?Run claude-gateway setup first}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      DATABASE_URL: "postgresql://litellm:${POSTGRES_PASSWORD:?Run claude-gateway setup first}@db:5432/litellm"
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:?Run claude-gateway setup first}"
+      LITELLM_SALT_KEY: "${LITELLM_SALT_KEY:?Run claude-gateway setup first}"
+      STORE_MODEL_IN_DB: "True"
+      LITELLM_OFFLINE_MODE: "true"
+      LITELLM_TELEMETRY_DISABLED: "true"
+      CHECKPOINT_DISABLE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: "${POSTGRES_IMAGE:?Run claude-gateway setup first}"
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run claude-gateway setup first}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres_data:

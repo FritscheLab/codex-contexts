@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Manage the optional loopback LiteLLM gateway from a reviewed checkout.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+usage() {
+  cat <<'EOF'
+Usage: claude-gateway setup|start|status|stop
+
+  setup   Verify the LiteLLM image and prepare private configuration
+  start   Download missing images and start LiteLLM and Postgres
+  status  Show the containers and check local readiness, without calling Claude
+  stop    Stop both containers and keep their data
+
+Setup guide: docs/claude-local-gateway.md
+EOF
+}
+
+die() {
+  printf 'claude-gateway: %s\n' "$*" >&2
+  exit 1
+}
+
+setup_gateway() (
+  if [[ -e "$gateway_dir" || -L "$gateway_dir" ]]; then
+    require_gateway_files
+    printf 'Gateway configuration already exists in %s. Run claude-gateway start.\n' "$gateway_dir"
+    return
+  fi
+
+  local template="$SCRIPT_DIR/../config/claude-gateway/compose.yaml"
+  [[ -f "$template" ]] || die "missing Compose template; run the helper from the complete checkout"
+  command -v python3 >/dev/null || die "install Python 3.11 or newer (see INSTALLATION.md)"
+  command -v cosign >/dev/null || die "install Cosign first (macOS: brew install cosign)"
+  command -v openssl >/dev/null || die "OpenSSL is required to generate local credentials"
+
+  # LiteLLM v1.113.2 and the Postgres 16 multi-platform image used with this release.
+  local gateway_image='ghcr.io/berriai/litellm@sha256:c4f105ce8091b5db83d35af2a6774002e446ee72b5969761be475cb9f096993a'
+  local postgres_image='docker.io/library/postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a'
+  printf 'Verifying the LiteLLM image signature with Cosign…\n'
+  cosign verify \
+    --certificate-identity 'https://github.com/BerriAI/project-releaser/.github/workflows/release.yml@refs/heads/main' \
+    --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+    "$gateway_image" >/dev/null || die "LiteLLM image verification failed"
+
+  local master_key salt_key db_password
+  master_key="$(openssl rand -hex 32)"
+  salt_key="$(openssl rand -hex 32)"
+  db_password="$(openssl rand -hex 32)"
+
+  umask 077
+  mkdir -p -- "$(dirname "$gateway_dir")"
+  python3 -I "$SCRIPT_DIR/../libexec/codex_contexts.py" claim-identity-home "$gateway_dir"
+  trap 'rm -f -- "$gateway_dir/.env" "$gateway_dir/compose.yaml"; rmdir -- "$gateway_dir"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if ! (
+    set -C
+    cat "$template" > "$gateway_dir/compose.yaml" &&
+      printf '%s\n' \
+        "GATEWAY_IMAGE=$gateway_image" \
+        "POSTGRES_IMAGE=$postgres_image" \
+        "LITELLM_MASTER_KEY=sk-$master_key" \
+        "LITELLM_SALT_KEY=sk-$salt_key" \
+        "POSTGRES_PASSWORD=$db_password" > "$gateway_dir/.env"
+  ); then
+    die "could not finish writing gateway configuration in $gateway_dir"
+  fi
+  trap - EXIT
+  printf 'Gateway configuration created in %s.\n' "$gateway_dir"
+  printf '%s\n' 'Next: claude-gateway start'
+)
+
+require_gateway_files() {
+  [[ -d "$gateway_dir" && ! -L "$gateway_dir" ]] || die "run claude-gateway setup to prepare $gateway_dir"
+  [[ -f "$gateway_dir/.env" && ! -L "$gateway_dir/.env" &&
+     -f "$gateway_dir/compose.yaml" && ! -L "$gateway_dir/compose.yaml" ]] ||
+    die "expected regular .env and compose.yaml files in $gateway_dir; setup preserves existing files"
+}
+
+check_docker() {
+  command -v docker >/dev/null || die "install Docker Desktop (Docker Engine and Compose v2+ are required)"
+  local context endpoint version
+  # Only send the configuration to a local daemon.
+  if [[ -z "${DOCKER_CONTEXT:-}" && -n "${DOCKER_HOST:-}" ]]; then
+    endpoint="$DOCKER_HOST"
+  else
+    context="$(docker context show)" || die "could not check the Docker context"
+    endpoint="$(docker context inspect "$context" --format '{{ (index .Endpoints "docker").Host }}')" ||
+      die "could not check the Docker endpoint"
+  fi
+  [[ "$endpoint" == unix:///* ]] || die "select a local Docker context with a Unix socket"
+  version="$(docker version --format '{{.Server.Version}}')" || die "start Docker Desktop and try again"
+  if [[ ! "$version" =~ ^([0-9]+)\. ]] || (( BASH_REMATCH[1] < 28 )); then
+    die "Docker Engine 28 or newer is required for loopback publishing (found $version)"
+  fi
+  docker compose version >/dev/null || die "install the Docker Compose plugin"
+}
+
+compose() (
+  # Compose normally gives shell variables precedence over the private .env.
+  unset GATEWAY_IMAGE POSTGRES_IMAGE LITELLM_MASTER_KEY LITELLM_SALT_KEY POSTGRES_PASSWORD COMPOSE_PROJECT_NAME
+  cd "$gateway_dir"
+  docker compose --env-file .env -f compose.yaml "$@"
+)
+
+gateway_status() {
+  local published code
+  compose ps -a
+  published="$(compose port litellm 4000 2>/dev/null)" ||
+    die "LiteLLM is not running on port 4000; run claude-gateway start"
+  [[ "$published" == 127.0.0.1:4000 ]] || die "expected 127.0.0.1:4000, found $published"
+  code="$(curl -q --noproxy '*' --silent --output /dev/null --write-out '%{http_code}' \
+    --max-time 4 http://127.0.0.1:4000/health/readiness)" || code='unreachable'
+  [[ "$code" == 200 ]] || die "gateway not ready ($code); wait a few seconds and retry claude-gateway status"
+  printf '%s\n' 'Gateway ready. Admin UI: http://127.0.0.1:4000/ui'
+}
+
+[[ $# -le 1 ]] || die "expected one command; run claude-gateway help"
+case "${1:-help}" in
+  help|-h|--help) usage; exit 0 ;;
+  setup|start|status|stop) ;;
+  *) die "unknown command '$1'; run claude-gateway help" ;;
+esac
+
+gateway_dir="$HOME/.local/share/codex-claude-gateway"
+if [[ "$1" == setup ]]; then
+  setup_gateway
+  exit
+fi
+
+require_gateway_files
+check_docker
+case "$1" in
+  start)
+    compose config --quiet
+    compose up -d
+    printf '%s\n' 'Containers started. Run claude-gateway status to check readiness.'
+    ;;
+  status) gateway_status ;;
+  stop) compose stop ;;
+esac

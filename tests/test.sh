@@ -179,6 +179,18 @@ assert_api_config \
   "$CODEX_HOMES_ROOT/lab-api/config.toml" \
   lab-api example-model https://api.example.test/v1 LAB_API_KEY
 
+CODEX_HOMES_ROOT="$TEST_ROOT/claude-homes" "$TOOL" create-claude-local >/dev/null
+claude_config="$TEST_ROOT/claude-homes/claude-local/config.toml"
+assert_api_config "$claude_config" claude-local claude-local http://127.0.0.1:4000/v1 LITELLM_API_KEY
+assert_line_once "$claude_config" 'model_catalog_url = "http://127.0.0.1:4000/v1/models"'
+assert_line_once "$claude_config" '[features]'
+assert_line_once "$claude_config" 'api_key_model_discovery = true'
+cp "$claude_config" "$TEST_ROOT/claude-config-before"
+if CODEX_HOMES_ROOT="$TEST_ROOT/claude-homes" "$TOOL" create-claude-local >/dev/null 2>&1; then
+  fail 'create-claude-local accepted an existing identity'
+fi
+cmp "$claude_config" "$TEST_ROOT/claude-config-before"
+
 "$TOOL" create-azure azure-lab \
   https://azure.example.test/openai \
   deployment-name \
@@ -1009,6 +1021,7 @@ bash "$ROOT/tests/cli-launch.sh"
 bash "$ROOT/tests/security-launch.sh"
 bash "$ROOT/tests/sandbox-config.sh"
 bash "$ROOT/tests/model-catalog.sh"
+bash "$ROOT/tests/claude-gateway.sh"
 bash "$ROOT/tests/project-files.sh"
 bash "$ROOT/tests/project-launch.sh"
 

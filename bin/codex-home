@@ -31,6 +31,7 @@ main() {
   case "$command" in
     create-subscription) create_subscription "$@" ;;
     create-api) create_api "$@" ;;
+    create-claude-local) create_claude_local "$@" ;;
     create-azure) create_azure "$@" ;;
     create-umgpt) create_umgpt "$@" ;;
     create-umgpt-low) create_umgpt_low "$@" ;;

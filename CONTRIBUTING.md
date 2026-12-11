@@ -37,6 +37,7 @@ The default suite runs without credentials or a live provider.
 | VS Code launch | `libexec/vscode.sh` |
 | macOS apps and shared bundle operations | `libexec/macos.sh`, `libexec/macos_bundles.py` |
 | TOML validation and credential/environment boundary | `libexec/codex_contexts.py` |
+| Optional local Claude gateway | `bin/claude-gateway`, `config/claude-gateway/compose.yaml` |
 
 The CI workflow runs the offline suite on Linux and macOS and verifies the
 generated settings, identity homes, tool calls, and sandbox behavior with a

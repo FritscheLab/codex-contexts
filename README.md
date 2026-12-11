@@ -33,7 +33,10 @@ show NAME` before entering the secret in the hidden `set-key` prompt.
 |---|---|---|
 | A ChatGPT account | `codex-home create-subscription work`, then `codex-home login work` | [ChatGPT](docs/subscriptions.md) |
 | A U-M Toolkit key | `codex-home create-umgpt`, then `codex-home set-key umgpt` | [U-M GPT](docs/umgpt.md) |
+| Claude Console API access | Set up the local gateway, then `codex-home create-claude-local` | [Claude inside Codex](docs/claude-local-gateway.md#optional-setup-for-claude-inside-codex) |
 | Another API key | `codex-home create-api NAME URL MODEL KEY_ENV`, then `codex-home set-key NAME` | [API setup](docs/api-providers.md) |
+
+If you have a Claude Pro subscription, start with [Claude Code and your Claude.ai login](docs/claude-local-gateway.md#start-with-claude-pro).
 
 For ChatGPT logins, check the account and workspace in the browser during sign-in.
 [Verify your identity](docs/commands.md#check-the-selected-identity)

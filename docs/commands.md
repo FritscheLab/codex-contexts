@@ -49,6 +49,7 @@ or [remove one safely](remove-folder-context.md).
 | `create-subscription NAME [file\|keyring]` | Create a separate ChatGPT login home; portable file storage by default |
 | `login NAME` | Sign in to that ChatGPT identity |
 | `create-api NAME BASE_URL MODEL API_KEY_ENV` | Create a Responses-compatible bearer-key identity |
+| `create-claude-local` | Create the API identity and model picker configuration for the loopback Claude gateway |
 | `create-azure NAME BASE_URL MODEL API_KEY_ENV API_VERSION` | Create a direct Azure identity |
 | `create-umgpt [MODEL [NAME]]` | Create a scoped U-M GPT/o-series identity; saved model/default name if omitted |
 | `create-umgpt-low [MODEL [NAME]]` | Create a broader U-M text-model identity labeled LOW-SENSITIVITY DATA ONLY |
@@ -56,8 +57,22 @@ or [remove one safely](remove-folder-context.md).
 | `migrate-api-auth NAME` | Replace a recognized legacy `env_key` setting with command-backed authentication |
 | `probe-models BASE_URL` | Send the prompted key to the specified provider's `/models` endpoint and print available IDs. The key is used for this request. |
 
-Setup: [ChatGPT](subscriptions.md), [API/Azure](api-providers.md), or
-[U-M GPT](umgpt.md). `default` uses existing `~/.codex`; creation never overwrites it.
+See [ChatGPT](subscriptions.md), [API/Azure](api-providers.md),
+[Claude](claude-local-gateway.md), and [U-M GPT](umgpt.md) for setup.
+The `default` identity uses existing `~/.codex`.
+
+## Local Claude gateway
+
+Run these commands from the checkout's `bin/` or add it to `PATH`.
+
+| Command | Purpose |
+|---|---|
+| `claude-gateway setup` | Verify the LiteLLM image and write private local Compose configuration |
+| `claude-gateway start` | Download missing images and start LiteLLM and Postgres in Docker |
+| `claude-gateway status` | Check the containers and readiness without model inference |
+| `claude-gateway stop` | Stop the containers and keep the volume and credentials |
+
+[Gateway installation, keys, and daily use](claude-local-gateway.md#optional-setup-for-claude-inside-codex)
 
 ## U-M models: choose > edit > apply > reload
 

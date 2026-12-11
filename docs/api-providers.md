@@ -15,6 +15,7 @@ These commands assume `codex-home` is on `PATH`. [Installation](../INSTALLATION.
 |---|---|
 | ChatGPT account/workspace | [Subscription identity](subscriptions.md) |
 | Responses-compatible bearer-token API | [`create-api`](#generic-bearer-token-gateway) |
+| Claude Console API key | [Run LiteLLM locally and use `create-claude-local`](claude-local-gateway.md#optional-setup-for-claude-inside-codex) |
 | Direct Azure OpenAI endpoint | [`create-azure`](#direct-azure-openai) |
 | U-M GPT Toolkit key | [U-M setup and model scopes](umgpt.md) |
 | Ollama, LM Studio, or Amazon Bedrock | [Manual upstream setup](#upstream-capabilities-not-managed-here) |
